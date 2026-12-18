@@ -219,7 +219,7 @@ def load_template(name):
 def init_project(project_dir, template_name, title):
     project_dir = validate_project_dir(project_dir)
     os.makedirs(project_dir, exist_ok=True)
-    for sub in ("scenes", "graphics", "audio", "verify", "export"):
+    for sub in ("inputs", "scenes", "graphics", "audio", "verify", "export"):
         os.makedirs(os.path.join(project_dir, sub), exist_ok=True)
     tpl = load_template(template_name)
     state_path = os.path.join(project_dir, "state.json")

@@ -217,6 +217,24 @@
           </div>
         </div>
 
+        <div id="prepCard" class="card" style="display:none;border-color:var(--accent)">
+          <div class="section-title">Context &amp; Assets (Prepare Before Launching Agent)</div>
+          <label style="margin-top:4px">Brief / Instructions</label>
+          <textarea id="prepBrief" placeholder="What should this video explain? Target length, style, structure, or key points..."></textarea>
+          <label>Reference URLs / Articles (optional)</label>
+          <input id="prepRefs" placeholder="https://docs.docker.com/... or comma-separated article links" />
+          <label>External Source Media / App Target (optional)</label>
+          <input id="prepMedia" placeholder="e.g. Workspace 2 (for OBS capture) or leave blank" />
+          <label>Project Assets (stored in inputs/ — docs, images, audio/voiceover, video)</label>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+            <input id="assetPicker" type="file" multiple style="flex:1;min-width:200px" onchange="uploadAssets(this.files)" />
+          </div>
+          <div id="inputsList" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"></div>
+          <div class="row" style="margin-top:14px;justify-content:flex-end">
+            <button id="launchBtn" onclick="launchProject()">Launch Agent</button>
+          </div>
+        </div>
+
         <div id="workingBanner" class="card" style="display:none;border-color:var(--accent)">
           <strong style="color:var(--accent)">Agent Working in Background…</strong>
           <p style="margin:6px 0 0;font-size:13px;color:var(--muted)">
@@ -293,15 +311,9 @@
       <button class="secondary" onclick="closeNewModal()">Close</button>
     </div>
     <label>Title</label>
-    <input id="title" placeholder="e.g. Momentum Full Walkthrough" />
+    <input id="title" placeholder="e.g. Docker Explained in 75 Seconds" />
     <label>Template</label>
     <select id="template"></select>
-    <label>Agent (Headless Background)</label>
-    <select id="agent"></select>
-    <label>Brief / Instructions</label>
-    <textarea id="brief" placeholder="What should this video explain? Key features, length, exclusions..."></textarea>
-    <label>Source Media / App Target (optional)</label>
-    <input id="media" placeholder="/path/to/camera.mp4 or Workspace 2 (Momentum)" />
     <label>Review Checkpoints</label>
     <select id="reviewMode" onchange="toggleChecks()">
       <option value="custom">Custom per-stage</option>
@@ -317,7 +329,7 @@
     </div>
     <div class="row" style="margin-top:16px;justify-content:flex-end">
       <button class="secondary" onclick="closeNewModal()">Cancel</button>
-      <button onclick="startProject()">Launch Agent</button>
+      <button onclick="createProject()">Create Project</button>
     </div>
   </div>
 </div>
@@ -330,7 +342,7 @@
 </div>
 
 <script>
-let currentDir = null, pollTimer = null, agentSyncedForDir = null, mediaFilter = "all";
+let currentDir = null, pollTimer = null, agentSyncedForDir = null, prepSyncedForDir = null, mediaFilter = "all";
 let sigProjects = "", sigStages = "", sigLog = "", sigSb = "", sigMedia = "";
 
 function applySidebarState() {
@@ -391,7 +403,6 @@ async function loadInit() {
   document.getElementById("template").innerHTML =
     res.templates.map(t => `<option value="${t.id}">${t.id} — ${t.description}</option>`).join("");
   const agOpts = res.agents.map(a => `<option value="${a.id}" ${a.available ? "" : "disabled"}>${a.label}</option>`).join("");
-  document.getElementById("agent").innerHTML = agOpts;
   document.getElementById("activeAgent").innerHTML = agOpts;
   await refreshProjects();
 }
@@ -415,25 +426,61 @@ async function refreshProjects() {
   }).join("");
 }
 
-async function startProject() {
+async function createProject() {
   const mode = document.getElementById("reviewMode").value;
   const checkpoints = {};
   document.querySelectorAll("#stageChecks input").forEach(cb => checkpoints[cb.value] = cb.checked);
-  const res = await fetch("/api/start", {
+  const res = await fetch("/api/create", {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({
       title: document.getElementById("title").value,
       template: document.getElementById("template").value,
-      agent: document.getElementById("agent").value,
-      brief: document.getElementById("brief").value,
-      media_path: document.getElementById("media").value,
       review: { mode, checkpoints }
     })
   }).then(r => r.json());
   closeNewModal();
+  document.getElementById("title").value = "";
   sigProjects = "";
   await refreshProjects();
   selectProject(res.dir);
+}
+
+async function uploadAssets(fileList) {
+  if (!currentDir || !fileList || !fileList.length) return;
+  for (const file of fileList) {
+    await fetch("/api/upload?dir=" + encodeURIComponent(currentDir) + "&name=" + encodeURIComponent(file.name), {
+      method: "POST",
+      body: file
+    });
+  }
+  document.getElementById("assetPicker").value = "";
+  loadProject();
+}
+
+async function deleteInput(name) {
+  if (!currentDir) return;
+  await fetch("/api/delete-input", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ dir: currentDir, name })
+  });
+  loadProject();
+}
+
+async function launchProject() {
+  if (!currentDir) return;
+  await fetch("/api/launch", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      dir: currentDir,
+      agent: document.getElementById("activeAgent").value,
+      brief: document.getElementById("prepBrief").value,
+      references: document.getElementById("prepRefs").value,
+      media_path: document.getElementById("prepMedia").value
+    })
+  });
+  sigProjects = "";
+  await refreshProjects();
+  loadProject();
 }
 
 function selectProject(dir) {
@@ -496,10 +543,24 @@ async function loadProject() {
     <span>${doneCnt}/${stageEntries.length} stages</span>
   `;
 
+  const isPreLaunch = doneCnt === 0 && !res.running && !res.log;
   document.getElementById("stopBtn").style.display = res.running ? "inline-block" : "none";
   document.getElementById("delBtn").disabled = res.running;
-  document.getElementById("continueRow").style.display = res.running ? "none" : "flex";
+  document.getElementById("continueRow").style.display = (res.running || isPreLaunch) ? "none" : "flex";
+  document.getElementById("prepCard").style.display = isPreLaunch ? "block" : "none";
   document.getElementById("workingBanner").style.display = res.running ? "block" : "none";
+  if (isPreLaunch) {
+    if (prepSyncedForDir !== currentDir) {
+      prepSyncedForDir = currentDir;
+      document.getElementById("prepBrief").value = res.brief || "";
+      document.getElementById("prepRefs").value = res.references || "";
+      document.getElementById("prepMedia").value = res.media_path || "";
+    }
+    const inputs = res.inputs || [];
+    document.getElementById("inputsList").innerHTML = inputs.length
+      ? inputs.map(f => `<span class="pill">${esc(f.name)} (${fmtBytes(f.size)}) <button class="secondary" style="padding:1px 6px;font-size:11px;margin-left:4px" onclick="deleteInput('${esc(f.name)}')">×</button></span>`).join("")
+      : `<span style="font-size:12px;color:var(--dim)">No assets uploaded yet.</span>`;
+  }
 
   const stSig = JSON.stringify([stages, res.running]);
   if (stSig !== sigStages) {

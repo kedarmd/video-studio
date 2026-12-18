@@ -186,10 +186,39 @@ def verify_graphics(project_dir, sb):
             errors.append(f"{label} render probe failed: {exc}")
 
     tpl = sb.get("template", "product-demo")
+    is_no_capture = tpl == "tech-explainer"
     for ch in sb.get("chapters", []):
+        cid = ch.get("id", "")
+        if is_no_capture and "intro" not in cid.lower() and "outro" not in cid.lower():
+            ch_mp4 = None
+            for cand in (
+                os.path.join(gfx_dir, f"{cid}.mp4"),
+                os.path.join(project_dir, "scenes", "processed", f"{cid}.mp4"),
+            ):
+                if os.path.exists(cand):
+                    ch_mp4 = cand
+                    break
+            if not ch_mp4:
+                errors.append(f"Chapter '{cid}': missing 1080p60 render (graphics/{cid}.mp4)")
+            else:
+                try:
+                    streams, _ = ffprobe_media(ch_mp4)
+                    vstreams = [s for s in streams if s.get("codec_type") == "video"]
+                    if not vstreams:
+                        errors.append(f"Chapter '{cid}' render has no video stream: {ch_mp4}")
+                    else:
+                        vs = vstreams[0]
+                        w, h = int(vs.get("width", 0)), int(vs.get("height", 0))
+                        fps = _parse_fps(vs.get("r_frame_rate", ""))
+                        if (w, h) != (exp_w, exp_h):
+                            errors.append(f"Chapter '{cid}' resolution {w}x{h} != {exp_w}x{exp_h}")
+                        if abs(fps - exp_fps) > 1.0:
+                            errors.append(f"Chapter '{cid}' fps {fps:.2f} != {exp_fps}")
+                except Exception as exc:
+                    errors.append(f"Chapter '{cid}' probe failed: {exc}")
+
         if not pipeline.is_scene_chapter(ch):
             continue
-        cid = ch.get("id", "")
         callouts = ch.get("callouts", [])
         if tpl == "product-demo" and not callouts:
             errors.append(f"Chapter '{cid}': missing per-chapter callouts[] in storyboard.json")

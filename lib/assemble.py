@@ -36,6 +36,9 @@ def _collect_items(node, out):
 def _resolve_v1_clip(project_dir, ch, mf):
     cid = ch["id"]
     gfx_dir = os.path.join(project_dir, "graphics")
+    direct_gfx = os.path.join(gfx_dir, f"{cid}.mp4")
+    if os.path.exists(direct_gfx):
+        return direct_gfx
     if not pipeline.is_scene_chapter(ch):
         candidates = (
             ("intro.mp4", "ec_intro.mp4") if "intro" in cid.lower() else ("outro.mp4", "ec_outro.mp4")

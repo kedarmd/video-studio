@@ -214,21 +214,48 @@ def is_running(project_dir):
         return False
 
 
-def build_prompt(project_dir, template, title, brief, media_path, review_cfg, feedback=None):
+def _list_inputs(project_dir):
+    in_dir = os.path.join(project_dir, "inputs")
+    if not os.path.isdir(in_dir):
+        return []
+    items = []
+    for fn in sorted(os.listdir(in_dir)):
+        fp = os.path.join(in_dir, fn)
+        if os.path.isfile(fp):
+            st_f = os.stat(fp)
+            items.append({
+                "name": fn,
+                "rel": os.path.join("inputs", fn),
+                "path": fp,
+                "size": st_f.st_size,
+                "mtime": int(st_f.st_mtime),
+            })
+    return items
+
+
+def build_prompt(project_dir, template, title, brief, media_path, review_cfg, feedback=None, references="", input_files=None):
     skill = os.path.expanduser("~/.agents/skills/video-studio/SKILL.md")
     if feedback:
         return (
             f"Read {skill} and resume the video-studio project at {project_dir}. "
             f"Review state.json and apply this user feedback: {feedback}"
         )
+    inputs_list = input_files or []
+    inputs_str = (
+        "\n  - " + "\n  - ".join(inputs_list)
+        if inputs_list
+        else "none"
+    )
     return (
         f"Read {skill} and produce a video in project directory {project_dir}.\n"
         f"- Title: {title}\n"
         f"- Template: {template}\n"
         f"- Brief: {brief}\n"
-        f"- Source media / target: {media_path or 'none (capture or generate as needed)'}\n"
+        f"- Reference URLs / Articles: {references or 'none'}\n"
+        f"- Uploaded project assets in {project_dir}/inputs/: {inputs_str}\n"
+        f"- External source media / target: {media_path or 'none (capture or generate as needed)'}\n"
         f"- Review checkpoints config: {json.dumps(review_cfg)}\n"
-        f"STRICT ISOLATION: Generate and store ALL captures, EffectCraft projects/renders, SoundCraft sessions/bounces, overlays, verification frames, and FilmCraft exports strictly inside {project_dir}/ (scenes/, graphics/, audio/, verify/, export/). "
+        f"STRICT ISOLATION: Generate and store ALL captures, EffectCraft projects/renders, SoundCraft sessions/bounces, overlays, verification frames, and FilmCraft exports strictly inside {project_dir}/ (inputs/, scenes/, graphics/, audio/, verify/, export/). "
         f"Do NOT read, copy, or reuse any files from other projects or from ~/Videos/momentum-intro*.\n"
         f"Follow the template stages and update {project_dir}/state.json as each stage completes. "
         f"If a stage has review enabled, set its status to 'awaiting_review' and stop so the user can review."
@@ -323,8 +350,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     except Exception:
                         storyboard = raw_sb
                     break
-            proj_agent = pipeline.load_config(pdir).get("agent", "agy")
-            return self._send_json({"state": st, "agent": proj_agent, "running": is_running(pdir), "log": log_tail, "files": files, "storyboard": storyboard})
+            proj_cfg = pipeline.load_config(pdir)
+            proj_agent = proj_cfg.get("agent", "agy")
+            return self._send_json({
+                "state": st,
+                "agent": proj_agent,
+                "running": is_running(pdir),
+                "log": log_tail,
+                "files": files,
+                "inputs": _list_inputs(pdir),
+                "brief": proj_cfg.get("brief", ""),
+                "references": proj_cfg.get("references", ""),
+                "media_path": proj_cfg.get("media_path", ""),
+                "storyboard": storyboard,
+            })
 
         if parsed.path == "/api/file":
             fp = os.path.abspath(qs.get("path", [""])[0])
@@ -374,7 +413,93 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+
+        if parsed.path == "/api/upload":
+            pdir = os.path.abspath(qs.get("dir", [""])[0])
+            name = os.path.basename(qs.get("name", [""])[0].strip())
+            if not pdir.startswith(os.path.abspath(PROJECTS_ROOT) + os.sep) or not os.path.isdir(pdir):
+                return self._send_json({"error": "Invalid project dir"}, 400)
+            if not name or name in (".", ".."):
+                return self._send_json({"error": "Invalid filename"}, 400)
+            in_dir = os.path.join(pdir, "inputs")
+            os.makedirs(in_dir, exist_ok=True)
+            dest = os.path.join(in_dir, name)
+            rem = int(self.headers.get("Content-Length", 0))
+            with open(dest, "wb") as f:
+                while rem > 0:
+                    chunk = self.rfile.read(min(1048576, rem))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    rem -= len(chunk)
+            return self._send_json({
+                "ok": True,
+                "file": {"name": name, "rel": os.path.join("inputs", name), "path": dest, "size": os.path.getsize(dest)},
+            })
+
         body = self._read_json()
+
+        if parsed.path == "/api/create":
+            title = (body.get("title") or "Untitled Video").strip()
+            slug = "".join(c.lower() if c.isalnum() else "-" for c in title).strip("-") or "video"
+            pdir = os.path.join(PROJECTS_ROOT, slug)
+            i = 1
+            while os.path.exists(pdir):
+                i += 1
+                pdir = os.path.join(PROJECTS_ROOT, f"{slug}-{i}")
+
+            template = body.get("template", "tech-explainer")
+            review_cfg = body.get("review", {"mode": "custom"})
+
+            state = pipeline.init_project(pdir, template, title)
+            proj_cfg = pipeline.load_config()
+            proj_cfg["review"] = review_cfg
+            proj_cfg["brief"] = ""
+            proj_cfg["references"] = ""
+            proj_cfg["media_path"] = ""
+            json.dump(proj_cfg, open(os.path.join(pdir, "studio.config.json"), "w"), indent=2)
+            return self._send_json({"dir": pdir, "state": state})
+
+        if parsed.path == "/api/delete-input":
+            pdir = os.path.abspath(body.get("dir", ""))
+            name = os.path.basename((body.get("name") or "").strip())
+            if not pdir.startswith(os.path.abspath(PROJECTS_ROOT) + os.sep) or not os.path.isdir(pdir) or not name:
+                return self._send_json({"error": "Invalid request"}, 400)
+            fp = os.path.join(pdir, "inputs", name)
+            if os.path.isfile(fp):
+                os.remove(fp)
+            return self._send_json({"deleted": True})
+
+        if parsed.path == "/api/launch":
+            pdir = os.path.abspath(body.get("dir", ""))
+            if not pdir.startswith(os.path.abspath(PROJECTS_ROOT) + os.sep) or not os.path.isdir(pdir):
+                return self._send_json({"error": "Project not found"}, 404)
+            st = json.load(open(os.path.join(pdir, "state.json")))
+            proj_cfg = pipeline.load_config(pdir)
+            agent_id = body.get("agent") or proj_cfg.get("agent", "agy")
+            brief = (body.get("brief") or "").strip()
+            references = (body.get("references") or "").strip()
+            media_path = (body.get("media_path") or "").strip()
+            proj_cfg["agent"] = agent_id
+            proj_cfg["brief"] = brief
+            proj_cfg["references"] = references
+            proj_cfg["media_path"] = media_path
+            json.dump(proj_cfg, open(os.path.join(pdir, "studio.config.json"), "w"), indent=2)
+
+            input_files = [it["rel"] for it in _list_inputs(pdir)]
+            prompt = build_prompt(
+                pdir,
+                st["template"],
+                st["title"],
+                brief,
+                media_path,
+                proj_cfg.get("review", {}),
+                references=references,
+                input_files=input_files,
+            )
+            pid = spawn_agent(pdir, agent_id, prompt)
+            return self._send_json({"dir": pdir, "pid": pid, "state": st})
 
         if parsed.path == "/api/start":
             title = (body.get("title") or "Untitled Video").strip()

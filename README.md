@@ -98,7 +98,7 @@ python3 lib/verify.py --stage assemble --project ~/Videos/studio-projects/my-dem
 
 - `video-studio-ui`: Portable launcher for the Web UI (`127.0.0.1:8765`).
 - `studio.config.json`: Global output defaults, tool paths, OBS settings, and `review` checkpoints.
-- `templates/`: Presets (`brand.json`, `product-demo.json`, `talking-head.json`, `tech-explainer-pip.json`).
+- `templates/`: Presets (`brand.json`, `tech-explainer.json`, `product-demo.json`, `talking-head.json`, `tech-explainer-pip.json`).
 - `lib/`:
   - `pipeline.py`: Project isolation, `state.json` management, tool resolution, and canonical `storyboard.json` validation.
   - `verify.py`: Post-event frame extraction and deterministic stage-exit quality gates (`capture`, `graphics`, `audio`, `assemble`).

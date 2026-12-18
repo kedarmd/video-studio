@@ -1,0 +1,24 @@
+{
+  "template": "tech-explainer",
+  "description": "Motion-graphics tech explainer (EffectCraft animated layers + PyCairo diagrams + SoundCraft SFX/ambient bed, with optional voiceover/PiP and no OBS capture).",
+  "stages": ["intake", "storyboard", "graphics", "audio", "assemble"],
+  "capture_mode": "none",
+  "motion_rules": {
+    "no_flat_slides": true,
+    "no_progress_bar": true,
+    "persistent_animated_bg": true,
+    "staggered_layer_entrances": true
+  },
+  "tracks": {
+    "V1": ["ec_chapter_animations"],
+    "V2": ["callout_overlays", "diagrams"],
+    "V3": ["optional_talking_head_pip"],
+    "A1": ["soundcraft_master"]
+  },
+  "audio": {
+    "voiceover_optional": true,
+    "vocal_chain": ["eq_7band", "compressor", "de_esser"],
+    "ambient_bed": true,
+    "duck_bed_db": -14
+  }
+}

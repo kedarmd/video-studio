@@ -51,6 +51,12 @@ Start the local dashboard:
 ```
 Open `http://127.0.0.1:8765` in your browser to create projects, pick an agent (`agy` / `codex` / etc.), review stage checkpoints, inspect generated frames/audio/storyboard, and stream the exported MP4.
 
+### Web UI Screenshots
+
+| Overview & Review | Storyboard |
+|---|---|
+| ![Web UI Overview & Review](docs/ui-overview.png) | ![Web UI Storyboard](docs/ui-storyboard.png) |
+
 ### Option 2: Agent or CLI Pipeline
 
 All projects are strictly isolated under `~/Videos/studio-projects/<slug>/` (`scenes/`, `graphics/`, `audio/`, `verify/`, `export/`):

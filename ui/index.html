@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>video-studio</title>
+<style>
+  :root {
+    --bg: #0B0D11; --panel: #11141B; --raised: #171B24; --hover: #1D2230;
+    --border: #222736; --border-strong: #2F364A;
+    --text: #EDF0F7; --muted: #98A2B8; --dim: #656F85;
+    --accent: #7C8AFF; --green: #22C58B; --amber: #F59E0B; --red: #EF5350;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: Roboto, system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: grid; grid-template-columns: 272px 1fr; height: 100vh; overflow: hidden;
+    transition: grid-template-columns 0.18s ease;
+  }
+  body.sidebar-collapsed { grid-template-columns: 0px 1fr; }
+  aside {
+    background: var(--panel); border-right: 1px solid var(--border);
+    padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    overflow: hidden; min-width: 0;
+  }
+  body.sidebar-collapsed aside { padding: 0; border-right: 0; opacity: 0; pointer-events: none; }
+  main { display: flex; flex-direction: column; height: 100vh; overflow: hidden; min-width: 0; }
+  .topbar {
+    padding: 12px 22px; border-bottom: 1px solid var(--border); background: var(--panel);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0;
+  }
+  .workspace { padding: 18px 22px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  h1 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 9px; letter-spacing: 0.2px; white-space: nowrap; }
+  .badge {
+    background: var(--accent); color: #fff; font-family: "JetBrains Mono", monospace;
+    font-weight: 700; width: 24px; height: 24px; border-radius: 6px;
+    display: grid; place-items: center; font-size: 12px; flex-shrink: 0;
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea {
+    width: 100%; min-width: 0; background: #0C0E14; border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 8px 10px; font-size: 13px; font-family: inherit;
+  }
+  textarea { min-height: 92px; resize: vertical; }
+  button {
+    background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+    padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; flex-shrink: 0;
+    transition: opacity 0.12s ease, background 0.12s ease;
+  }
+  button:hover:not(:disabled) { opacity: 0.92; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.secondary { background: var(--raised); border: 1px solid var(--border-strong); color: var(--text); }
+  button.ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; }
+  button.ghost:hover { color: var(--text); border-color: var(--border-strong); }
+  button.danger { background: transparent; border: 1px solid var(--red); color: var(--red); }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+  .row { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .pill {
+    padding: 4px 9px; border-radius: 999px; font-family: "JetBrains Mono", monospace;
+    font-size: 11px; border: 1px solid var(--border); background: var(--raised); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .pill.done, .pill.complete, .pill.approved { border-color: rgba(34,197,139,0.4); color: var(--green); background: rgba(34,197,139,0.08); }
+  .pill.awaiting_review { border-color: rgba(245,158,11,0.5); color: var(--amber); background: rgba(245,158,11,0.09); }
+  .pill.running { border-color: rgba(124,138,255,0.5); color: var(--accent); background: rgba(124,138,255,0.1); }
+  .pill.blocked, .pill.error, .pill.failed { border-color: rgba(239,83,80,0.5); color: var(--red); background: rgba(239,83,80,0.1); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+  .dot.green { background: var(--green); }
+  .dot.amber { background: var(--amber); }
+  .dot.accent { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.red { background: var(--red); }
+
+  .proj-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .proj-item {
+    padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--raised); cursor: pointer; font-size: 13px;
+  }
+  .proj-item:hover { background: var(--hover); }
+  .proj-item.active { border-color: var(--accent); background: #1A2033; }
+
+  .hdr-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 3px; flex-wrap: wrap; }
+  .hdr-sep { color: var(--dim); }
+
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); padding: 0 22px; background: var(--panel); }
+  .tab {
+    padding: 10px 14px; font-size: 13px; color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent; background: transparent; border-radius: 0; font-weight: 500;
+  }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+  .stepper { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .step-card {
+    padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--raised);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .step-card.done, .step-card.complete, .step-card.approved { border-color: rgba(34,197,139,0.35); }
+  .step-card.awaiting_review { border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.06); }
+  .step-card.blocked, .step-card.error, .step-card.failed { border-color: rgba(239,83,80,0.45); background: rgba(239,83,80,0.06); }
+  .step-name { font-size: 12px; font-weight: 600; text-transform: capitalize; display: flex; align-items: center; gap: 6px; }
+  .step-status { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted); }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat-box { padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--raised); }
+  .stat-val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .stat-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .filter-pill {
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    background: var(--raised); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  }
+  .filter-pill.active { background: #1E2438; border-color: var(--accent); color: var(--text); }
+
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .audio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .audio-card {
+    border: 1px solid var(--border); border-radius: 8px; background: var(--raised);
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .audio-card audio { width: 100%; height: 34px; }
+  .media-card {
+    border: 1px solid var(--border); border-radius: 8px; background: var(--raised);
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .media-card .name { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted); word-break: break-all; }
+  .media-card video { width: 100%; border-radius: 6px; background: #000; max-height: 180px; object-fit: contain; }
+  .img-wrap {
+    border-radius: 6px; overflow: hidden; cursor: zoom-in; display: grid; place-items: center;
+    background-color: #141822;
+    background-image: linear-gradient(45deg, #1A202C 25%, transparent 25%),
+      linear-gradient(-45deg, #1A202C 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #1A202C 75%),
+      linear-gradient(-45deg, transparent 75%, #1A202C 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  }
+  .img-wrap img { width: 100%; max-height: 180px; object-fit: contain; display: block; }
+
+  .hero-export { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 16px; align-items: center; }
+  @media (max-width: 900px) { .hero-export { grid-template-columns: 1fr; } }
+  .hero-export video { width: 100%; border-radius: 8px; background: #000; border: 1px solid var(--border); }
+
+  pre {
+    background: #0C0E14; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    font-family: "JetBrains Mono", monospace; font-size: 12px; overflow: auto; white-space: pre-wrap; margin: 0; color: var(--muted);
+  }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); display: none;
+    place-items: center; z-index: 50; padding: 20px;
+  }
+  .modal { width: 100%; max-width: 560px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; padding: 20px; max-height: 90vh; overflow-y: auto; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .checks label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+  .checks input { width: auto; }
+  .section-title { font-size: 12px; font-family: "JetBrains Mono", monospace; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .lightbox-img { max-width: 92vw; max-height: 86vh; border-radius: 8px; border: 1px solid var(--border-strong); background: #0C0E14; }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="row" style="justify-content:space-between">
+    <h1><span class="badge">V</span> video-studio</h1>
+    <button class="ghost" title="Collapse sidebar" onclick="toggleSidebar()">«</button>
+  </div>
+  <button style="width:100%" onclick="openNewModal()">+ New Video Project</button>
+  <div style="font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:0.6px;margin-top:4px">Projects</div>
+  <div id="projects" class="proj-list"></div>
+</aside>
+
+<main>
+  <div id="empty" class="workspace">
+    <div class="row" style="margin-bottom:4px">
+      <button id="expandSidebarEmpty" class="ghost" style="display:none" onclick="toggleSidebar()">☰ Projects</button>
+    </div>
+    <div class="card" style="max-width:520px;margin:40px auto;text-align:center">
+      <h2 style="margin:0 0 8px">Welcome to video-studio</h2>
+      <p style="color:var(--muted);font-size:14px;margin:0 0 16px">
+        Select a project on the left or create a new one using Antigravity or Codex.
+      </p>
+      <button onclick="openNewModal()">+ New Video Project</button>
+    </div>
+  </div>
+
+  <div id="detail" style="display:none;flex-direction:column;height:100%">
+    <div class="topbar">
+      <div class="row" style="min-width:0;gap:12px">
+        <button id="sidebarToggleBtn" class="ghost" title="Toggle sidebar" onclick="toggleSidebar()">☰</button>
+        <div style="min-width:0">
+          <div id="pTitle" style="font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+          <div id="pMeta" class="hdr-meta"></div>
+        </div>
+      </div>
+      <div class="row" style="flex-shrink:0">
+        <select id="activeAgent" style="width:165px;padding:6px 8px"></select>
+        <button id="stopBtn" class="danger" style="display:none" onclick="stopProject()">Stop Agent</button>
+        <button id="delBtn" class="secondary" onclick="openDeleteModal()">Delete</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('overview', this)">Overview & Review</button>
+      <button class="tab" onclick="switchTab('storyboard', this)">Storyboard</button>
+      <button class="tab" onclick="switchTab('media', this)">Media & Outputs</button>
+      <button class="tab" onclick="switchTab('log', this)">Agent Log</button>
+    </div>
+
+    <div class="workspace">
+      <div id="tab-overview" style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="section-title">Pipeline Progress</div>
+          <div id="pStages" class="stepper"></div>
+          <div id="continueRow" class="row" style="margin-top:14px">
+            <input id="continuePrompt" style="flex:1;min-width:0" placeholder="Optional instruction to continue or re-run a stage..." />
+            <button id="continueBtn" onclick="continueProject()">Continue Project</button>
+          </div>
+        </div>
+
+        <div id="workingBanner" class="card" style="display:none;border-color:var(--accent)">
+          <strong style="color:var(--accent)">Agent Working in Background…</strong>
+          <p style="margin:6px 0 0;font-size:13px;color:var(--muted)">
+            Checkpoint actions are locked until the current turn finishes. Check the <strong>Agent Log</strong> tab for live output.
+          </p>
+        </div>
+
+        <div id="reviewBox" class="card" style="display:none;border-color:var(--amber)">
+          <strong style="color:var(--amber)">Checkpoint Review Required</strong>
+          <p id="reviewStageText" style="font-size:13px;color:var(--muted);margin:6px 0 10px"></p>
+          <div class="row">
+            <button id="approveBtn" onclick="sendReview('approve')">Approve & Continue</button>
+            <input id="feedback" style="flex:1;min-width:0" placeholder="Enter feedback to revise this stage..." />
+            <button id="reviseBtn" class="secondary" onclick="sendReview('revise')">Send Feedback</button>
+          </div>
+        </div>
+
+        <div id="deleteBox" class="card" style="display:none;border-color:var(--red)">
+          <strong style="color:var(--red)">Delete Project?</strong>
+          <p style="font-size:13px;color:var(--muted);margin:6px 0 10px">
+            Stops any background processes (`agy`, `codex`, `filmcraft-cli`, etc.) and removes the project.
+          </p>
+          <label style="display:flex;align-items:center;gap:8px;margin:0 0 12px;cursor:pointer;color:var(--text)">
+            <input id="deleteFilesChk" type="checkbox" checked style="width:auto" />
+            Also delete all generated files on disk
+          </label>
+          <div class="row">
+            <button style="background:var(--red)" onclick="confirmDelete()">Confirm Delete</button>
+            <button class="secondary" onclick="closeDeleteModal()">Cancel</button>
+          </div>
+        </div>
+
+        <div id="overviewExportCard" class="card" style="display:none">
+          <div class="section-title">Final Export</div>
+          <div id="overviewExportBody"></div>
+        </div>
+
+        <div id="overviewStatsCard" class="card">
+          <div class="section-title">Project Summary</div>
+          <div id="overviewStats" class="stats-grid"></div>
+        </div>
+
+        <div id="stagePreviewCard" class="card" style="display:none">
+          <div id="stagePreviewTitle" class="section-title">Stage Previews</div>
+          <div id="stagePreviewBody" class="gallery"></div>
+        </div>
+      </div>
+
+      <div id="tab-storyboard" style="display:none;flex-direction:column;gap:12px">
+        <div class="card" id="storyboardView">No storyboard generated yet.</div>
+      </div>
+
+      <div id="tab-media" style="display:none;flex-direction:column;gap:14px">
+        <div id="mediaExportHero" class="card" style="display:none"></div>
+        <div id="mediaFilters" class="filter-bar"></div>
+        <div id="audioBox" class="card" style="display:none">
+          <div class="section-title" id="audioTitle">Audio</div>
+          <div id="audioList" class="audio-grid"></div>
+        </div>
+        <div id="mediaGroups" style="display:flex;flex-direction:column;gap:14px"></div>
+      </div>
+
+      <div id="tab-log" style="display:none;flex-direction:column;height:100%">
+        <pre id="pLog" style="flex:1;max-height:none"></pre>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="newModal" class="modal-bg">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <strong style="font-size:16px">New Video Project</strong>
+      <button class="secondary" onclick="closeNewModal()">Close</button>
+    </div>
+    <label>Title</label>
+    <input id="title" placeholder="e.g. Momentum Full Walkthrough" />
+    <label>Template</label>
+    <select id="template"></select>
+    <label>Agent (Headless Background)</label>
+    <select id="agent"></select>
+    <label>Brief / Instructions</label>
+    <textarea id="brief" placeholder="What should this video explain? Key features, length, exclusions..."></textarea>
+    <label>Source Media / App Target (optional)</label>
+    <input id="media" placeholder="/path/to/camera.mp4 or Workspace 2 (Momentum)" />
+    <label>Review Checkpoints</label>
+    <select id="reviewMode" onchange="toggleChecks()">
+      <option value="custom">Custom per-stage</option>
+      <option value="all">All stages</option>
+      <option value="none">None (fully autonomous)</option>
+    </select>
+    <div id="stageChecks" class="checks">
+      <label><input type="checkbox" value="storyboard" checked /> Storyboard</label>
+      <label><input type="checkbox" value="capture" checked /> Capture</label>
+      <label><input type="checkbox" value="graphics" checked /> Graphics</label>
+      <label><input type="checkbox" value="audio" /> Audio</label>
+      <label><input type="checkbox" value="pre_export" checked /> Pre-export</label>
+    </div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button class="secondary" onclick="closeNewModal()">Cancel</button>
+      <button onclick="startProject()">Launch Agent</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="modal-bg" onclick="this.style.display='none'">
+  <div style="text-align:center" onclick="event.stopPropagation()">
+    <img id="lightboxImg" class="lightbox-img" src="" />
+    <div id="lightboxCap" style="margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)"></div>
+  </div>
+</div>
+
+<script>
+let currentDir = null, pollTimer = null, agentSyncedForDir = null, mediaFilter = "all";
+let sigProjects = "", sigStages = "", sigLog = "", sigSb = "", sigMedia = "";
+
+function applySidebarState() {
+  const collapsed = localStorage.getItem("vs_sidebar_collapsed") === "1";
+  document.body.classList.toggle("sidebar-collapsed", collapsed);
+  const emptyBtn = document.getElementById("expandSidebarEmpty");
+  if (emptyBtn) emptyBtn.style.display = collapsed ? "inline-flex" : "none";
+}
+function toggleSidebar() {
+  const collapsed = localStorage.getItem("vs_sidebar_collapsed") === "1";
+  localStorage.setItem("vs_sidebar_collapsed", collapsed ? "0" : "1");
+  applySidebarState();
+}
+applySidebarState();
+
+function openNewModal() { document.getElementById("newModal").style.display = "grid"; }
+function closeNewModal() { document.getElementById("newModal").style.display = "none"; }
+function toggleChecks() {
+  document.getElementById("stageChecks").style.display =
+    document.getElementById("reviewMode").value === "custom" ? "grid" : "none";
+}
+function switchTab(name, btn) {
+  ["overview", "storyboard", "media", "log"].forEach(t => {
+    document.getElementById("tab-" + t).style.display = t === name ? "flex" : "none";
+  });
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+function openLightbox(url, cap) {
+  document.getElementById("lightboxImg").src = url;
+  document.getElementById("lightboxCap").textContent = cap;
+  document.getElementById("lightbox").style.display = "grid";
+}
+function fmtBytes(b) {
+  if (!b) return "0 B";
+  const u = ["B", "KB", "MB", "GB"];
+  let i = 0, v = b;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return `${v.toFixed(i ? 1 : 0)} ${u[i]}`;
+}
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const fmtItem = x => {
+  if (x == null) return "";
+  if (typeof x !== "object") return String(x);
+  const text = x.desc || x.description || x.title || x.label || x.text || x.name || x.action || JSON.stringify(x);
+  return x.t != null ? `${x.t}s · ${text}` : text;
+};
+function dotClass(status) {
+  if (["done", "complete", "approved"].includes(status)) return "green";
+  if (status === "awaiting_review") return "amber";
+  if (["blocked", "error", "failed"].includes(status)) return "red";
+  if (status === "running") return "accent";
+  return "";
+}
+
+async function loadInit() {
+  const res = await fetch("/api/config").then(r => r.json());
+  document.getElementById("template").innerHTML =
+    res.templates.map(t => `<option value="${t.id}">${t.id} — ${t.description}</option>`).join("");
+  const agOpts = res.agents.map(a => `<option value="${a.id}" ${a.available ? "" : "disabled"}>${a.label}</option>`).join("");
+  document.getElementById("agent").innerHTML = agOpts;
+  document.getElementById("activeAgent").innerHTML = agOpts;
+  await refreshProjects();
+}
+
+async function refreshProjects() {
+  const res = await fetch("/api/projects").then(r => r.json());
+  const sig = JSON.stringify(res.projects.map(p => [p.dir, p.state.title, p.state.template, p.running, p.state.stages]));
+  if (sig === sigProjects) return;
+  sigProjects = sig;
+  document.getElementById("projects").innerHTML = res.projects.map(p => {
+    const stages = Object.values(p.state.stages || {});
+    const doneCnt = stages.filter(v => ["done", "complete", "approved"].includes(v)).length;
+    const stLabel = p.running ? "Running" : stages.includes("awaiting_review") ? "Review" : (doneCnt === stages.length && stages.length ? "Complete" : "Idle");
+    return `<div class="proj-item ${p.dir === currentDir ? "active" : ""}" onclick="selectProject('${p.dir}')">
+      <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.state.title)}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px;display:flex;justify-content:space-between">
+        <span>${esc(p.state.template)}</span>
+        <span>${doneCnt}/${stages.length} · ${stLabel}</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function startProject() {
+  const mode = document.getElementById("reviewMode").value;
+  const checkpoints = {};
+  document.querySelectorAll("#stageChecks input").forEach(cb => checkpoints[cb.value] = cb.checked);
+  const res = await fetch("/api/start", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      title: document.getElementById("title").value,
+      template: document.getElementById("template").value,
+      agent: document.getElementById("agent").value,
+      brief: document.getElementById("brief").value,
+      media_path: document.getElementById("media").value,
+      review: { mode, checkpoints }
+    })
+  }).then(r => r.json());
+  closeNewModal();
+  sigProjects = "";
+  await refreshProjects();
+  selectProject(res.dir);
+}
+
+function selectProject(dir) {
+  currentDir = dir;
+  mediaFilter = "all";
+  sigStages = sigLog = sigSb = sigMedia = "";
+  if (pollTimer) clearInterval(pollTimer);
+  loadProject();
+  pollTimer = setInterval(loadProject, 3000);
+}
+
+function renderCard(f, isVideo) {
+  const url = "/api/file?path=" + encodeURIComponent(f.path);
+  return `<div class="media-card">
+    <div class="row" style="justify-content:space-between">
+      <div class="name">${esc(f.rel)}</div>
+      <span style="font-size:10px;color:var(--dim);flex-shrink:0">${fmtBytes(f.size)}</span>
+    </div>
+    ${isVideo
+      ? `<video controls preload="none" src="${url}"></video>`
+      : `<div class="img-wrap" onclick="openLightbox('${url}', '${esc(f.rel)}')"><img src="${url}" loading="lazy" /></div>`}
+  </div>`;
+}
+
+function setMediaFilter(cat) {
+  mediaFilter = cat;
+  sigMedia = "";
+  loadProject();
+}
+
+async function loadProject() {
+  if (!currentDir) return;
+  const res = await fetch("/api/project?dir=" + encodeURIComponent(currentDir)).then(r => r.json());
+  document.getElementById("empty").style.display = "none";
+  document.getElementById("detail").style.display = "flex";
+  document.getElementById("pTitle").textContent = res.state.title;
+  if (agentSyncedForDir !== currentDir && res.agent) {
+    agentSyncedForDir = currentDir;
+    document.getElementById("activeAgent").value = res.agent;
+  }
+
+  const stages = res.state.stages || {};
+  const stageEntries = Object.entries(stages);
+  const doneCnt = stageEntries.filter(([_, v]) => ["done", "complete", "approved"].includes(v)).length;
+  const revStage = !res.running && stageEntries.find(([_, v]) => v === "awaiting_review");
+  const errStage = stageEntries.find(([_, v]) => ["blocked", "error", "failed"].includes(v));
+
+  let statusText = "Ready", statusDot = "";
+  if (res.running) { statusText = "Agent Running"; statusDot = "accent"; }
+  else if (revStage) { statusText = `Review Needed (${revStage[0]})`; statusDot = "amber"; }
+  else if (errStage) { statusText = `Blocked (${errStage[0]})`; statusDot = "red"; }
+  else if (doneCnt === stageEntries.length && stageEntries.length) { statusText = "Export Complete"; statusDot = "green"; }
+
+  const tplPretty = (res.state.template || "").replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  document.getElementById("pMeta").innerHTML = `
+    <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text)"><span class="dot ${statusDot}"></span>${esc(statusText)}</span>
+    <span class="hdr-sep">·</span>
+    <span>${esc(tplPretty)}</span>
+    <span class="hdr-sep">·</span>
+    <span>${doneCnt}/${stageEntries.length} stages</span>
+  `;
+
+  document.getElementById("stopBtn").style.display = res.running ? "inline-block" : "none";
+  document.getElementById("delBtn").disabled = res.running;
+  document.getElementById("continueRow").style.display = res.running ? "none" : "flex";
+  document.getElementById("workingBanner").style.display = res.running ? "block" : "none";
+
+  const stSig = JSON.stringify([stages, res.running]);
+  if (stSig !== sigStages) {
+    sigStages = stSig;
+    document.getElementById("pStages").innerHTML = stageEntries.map(([k, v]) =>
+      `<div class="step-card ${esc(v)}">
+        <div class="step-name"><span class="dot ${dotClass(v)}"></span>${esc(k)}</div>
+        <div class="step-status">${esc(v)}</div>
+      </div>`
+    ).join("");
+  }
+
+  const rbox = document.getElementById("reviewBox");
+  if (revStage) {
+    rbox.style.display = "block";
+    rbox.dataset.stage = revStage[0];
+    document.getElementById("reviewStageText").textContent = `Stage "${revStage[0]}" is paused for your review.`;
+  } else {
+    rbox.style.display = "none";
+  }
+
+  const logText = res.log || "(waiting for agent output...)";
+  if (logText !== sigLog) {
+    sigLog = logText;
+    const pre = document.getElementById("pLog");
+    const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+    pre.textContent = logText;
+    if (atBottom) pre.scrollTop = pre.scrollHeight;
+  }
+
+  const sbSig = res.storyboard ? JSON.stringify(res.storyboard) : "";
+  if (sbSig !== sigSb) {
+    sigSb = sbSig;
+    const sb = res.storyboard;
+    const chapters = Array.isArray(sb?.chapters) ? sb.chapters : Array.isArray(sb?.scenes) ? sb.scenes : null;
+    if (chapters) {
+      const targetDur = sb.target?.duration_seconds || sb.target_duration_sec || sb.estimated_total_seconds || chapters.reduce((a, c) => a + (Number(c.duration_seconds || c.duration_sec || c.duration || 0)), 0);
+      const resLabel = sb.target ? `${sb.target.resolution || "1920x1080"} @ ${sb.target.fps || 60}fps`
+        : Array.isArray(sb.target_resolution) ? `${sb.target_resolution.join("x")} @ ${sb.fps || 60}fps` : "";
+      const metaHtml = `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center">
+          ${targetDur ? `<span class="pill">Total: ${targetDur}s (${Math.floor(targetDur/60)}m ${targetDur%60}s)</span>` : ""}
+          ${resLabel ? `<span class="pill">${esc(resLabel)}</span>` : ""}
+          ${sb.audio_mode ? `<span class="pill">${esc(sb.audio_mode)}</span>` : ""}
+        </div>
+      `;
+      document.getElementById("storyboardView").innerHTML = metaHtml + chapters.map((c, i) => {
+        const dur = c.duration_seconds ?? c.duration_sec ?? c.duration ?? c.seconds ?? "?";
+        const desc = c.visual || c.description || c.summary || c.purpose || c.notes || "";
+        const actions = Array.isArray(c.actions) ? c.actions : Array.isArray(c.steps) ? c.steps : [];
+        const callouts = Array.isArray(c.callouts) ? c.callouts : (c.callout ? [c.callout.title || c.callout] : []);
+        const graphics = Array.isArray(c.graphics) ? c.graphics : (c.graphics ? [c.graphics] : []);
+        const privacy = Array.isArray(c.privacy) ? c.privacy : [];
+        return `
+        <div style="padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--raised);margin-bottom:10px">
+          <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+            <strong style="font-size:14px">${i + 1}. ${esc(c.title || c.name || c.id || "Scene")}</strong>
+            <div class="row">
+              ${c.type ? `<span class="pill">${esc(c.type)}</span>` : ""}
+              ${c.nav_tab || c.source || c.capture ? `<span class="pill">${esc(c.nav_tab || c.source || c.capture)}</span>` : ""}
+              <span class="pill" style="color:var(--accent);border-color:var(--accent)">${dur}s</span>
+            </div>
+          </div>
+          ${desc ? `<div style="color:var(--text);font-size:13px;margin-top:6px">${esc(desc)}</div>` : ""}
+          ${callouts.length ? `<div class="row" style="flex-wrap:wrap;margin-top:8px">${callouts.map(x => `<span class="pill" style="color:var(--accent)">${esc(fmtItem(x))}</span>`).join("")}</div>` : ""}
+          ${actions.length ? `<ul style="margin:8px 0 0 18px;padding:0;color:var(--muted);font-size:12.5px;line-height:1.5">${actions.map(a => `<li>${esc(fmtItem(a))}</li>`).join("")}</ul>` : ""}
+          ${graphics.length ? `<div style="margin-top:6px;font-size:12px;color:var(--green)">Graphics: ${graphics.map(g => esc(fmtItem(g))).join(" · ")}</div>` : ""}
+          ${privacy.length ? `<div style="margin-top:4px;font-size:12px;color:var(--amber)">Privacy: ${privacy.map(p => esc(fmtItem(p))).join(" · ")}</div>` : ""}
+          ${c.safety ? `<div style="margin-top:4px;font-size:12px;color:var(--amber)">Safety: ${esc(fmtItem(c.safety))}</div>` : ""}
+        </div>`;
+      }).join("") + `<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--muted)">Raw storyboard.json</summary><pre style="margin-top:6px">${esc(JSON.stringify(sb, null, 2))}</pre></details>`;
+    } else if (sb) {
+      document.getElementById("storyboardView").innerHTML = `<pre>${typeof sb === "string" ? esc(sb) : esc(JSON.stringify(sb, null, 2))}</pre>`;
+    } else {
+      document.getElementById("storyboardView").textContent = "No storyboard generated yet.";
+    }
+  }
+
+  const mSig = JSON.stringify([res.files, revStage ? revStage[0] : "", mediaFilter]);
+  if (mSig !== sigMedia) {
+    sigMedia = mSig;
+    const finalVid = res.files.video.find(f => f.rel === "export/final.mp4") || res.files.video.find(f => f.rel.startsWith("export/"));
+    const heroHtml = finalVid ? `
+      <div class="hero-export">
+        <video controls preload="metadata" src="/api/file?path=${encodeURIComponent(finalVid.path)}"></video>
+        <div>
+          <div style="font-size:15px;font-weight:700;margin-bottom:6px">${esc(finalVid.rel)}</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:12px">Size: ${fmtBytes(finalVid.size)}</div>
+          <a href="/api/file?path=${encodeURIComponent(finalVid.path)}" download style="text-decoration:none">
+            <button>Download MP4</button>
+          </a>
+        </div>
+      </div>` : "";
+
+    const ovExp = document.getElementById("overviewExportCard");
+    ovExp.style.display = finalVid ? "block" : "none";
+    document.getElementById("overviewExportBody").innerHTML = heroHtml;
+
+    const mHero = document.getElementById("mediaExportHero");
+    mHero.style.display = finalVid ? "block" : "none";
+    mHero.innerHTML = finalVid ? `<div class="section-title">Final Export</div>${heroHtml}` : "";
+
+    const sceneCnt = res.files.video.filter(f => f.rel.startsWith("scenes/")).length;
+    const gfxCnt = res.files.images.filter(f => f.rel.startsWith("graphics/")).length + res.files.video.filter(f => f.rel.startsWith("graphics/")).length;
+    const audCnt = res.files.audio.length;
+    const verCnt = res.files.images.filter(f => f.rel.startsWith("verify/")).length;
+    document.getElementById("overviewStats").innerHTML = `
+      <div class="stat-box"><div class="stat-lbl">Scene Clips</div><div class="stat-val">${sceneCnt}</div></div>
+      <div class="stat-box"><div class="stat-lbl">Graphics Assets</div><div class="stat-val">${gfxCnt}</div></div>
+      <div class="stat-box"><div class="stat-lbl">Audio Files</div><div class="stat-val">${audCnt}</div></div>
+      <div class="stat-box"><div class="stat-lbl">Verify Frames</div><div class="stat-val">${verCnt}</div></div>
+    `;
+
+    const groups = { export: [], scenes: [], graphics: [], verify: [], other: [] };
+    res.files.video.forEach(f => {
+      const top = f.rel.split("/")[0];
+      (groups[top] || groups.other).push(renderCard(f, true));
+    });
+    res.files.images.forEach(f => {
+      const top = f.rel.split("/")[0];
+      (groups[top] || groups.other).push(renderCard(f, false));
+    });
+
+    const filters = [
+      ["all", "All", res.files.video.length + res.files.images.length + res.files.audio.length],
+      ["scenes", "Scenes", groups.scenes.length],
+      ["graphics", "Graphics", groups.graphics.length],
+      ["audio", "Audio", res.files.audio.length],
+      ["verify", "Verify", groups.verify.length],
+      ["export", "Export", groups.export.length],
+    ].filter(([k, _, c]) => k === "all" || c > 0);
+    document.getElementById("mediaFilters").innerHTML = filters.map(([k, lbl, c]) =>
+      `<button class="filter-pill ${mediaFilter === k ? "active" : ""}" onclick="setMediaFilter('${k}')">${lbl} (${c})</button>`
+    ).join("");
+
+    const showAudio = res.files.audio.length && (mediaFilter === "all" || mediaFilter === "audio");
+    document.getElementById("audioBox").style.display = showAudio ? "block" : "none";
+    document.getElementById("audioTitle").textContent = `Audio (${res.files.audio.length})`;
+    document.getElementById("audioList").innerHTML = res.files.audio.map(f =>
+      `<div class="audio-card">
+        <div class="row" style="justify-content:space-between">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);word-break:break-all">${esc(f.rel)}</span>
+          <span style="font-size:10px;color:var(--dim);flex-shrink:0">${fmtBytes(f.size)}</span>
+        </div>
+        <audio controls preload="none" src="/api/file?path=${encodeURIComponent(f.path)}"></audio>
+      </div>`
+    ).join("");
+
+    document.getElementById("mediaGroups").innerHTML = Object.entries(groups)
+      .filter(([k, arr]) => arr.length && (mediaFilter === "all" || mediaFilter === k))
+      .map(([k, arr]) => `<div class="card"><div class="section-title">${k} (${arr.length})</div><div class="gallery">${arr.join("")}</div></div>`).join("");
+
+    const spCard = document.getElementById("stagePreviewCard");
+    if (revStage && revStage[0] !== "storyboard") {
+      const stName = revStage[0];
+      const relevant = stName === "graphics" ? groups.graphics
+        : stName === "capture" ? [...groups.verify, ...groups.scenes]
+        : stName === "pre_export" ? [...groups.export, ...groups.verify]
+        : [];
+      spCard.style.display = relevant.length ? "block" : "none";
+      document.getElementById("stagePreviewTitle").textContent = `${stName} checkpoint previews`;
+      document.getElementById("stagePreviewBody").innerHTML = relevant.join("");
+    } else {
+      spCard.style.display = "none";
+    }
+  }
+  refreshProjects();
+}
+
+async function continueProject() {
+  await fetch("/api/continue", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      dir: currentDir,
+      agent: document.getElementById("activeAgent").value,
+      prompt: document.getElementById("continuePrompt").value
+    })
+  });
+  document.getElementById("continuePrompt").value = "";
+  loadProject();
+}
+async function sendReview(action) {
+  const stage = document.getElementById("reviewBox").dataset.stage;
+  await fetch("/api/review", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      dir: currentDir, stage, action,
+      agent: document.getElementById("activeAgent").value,
+      feedback: document.getElementById("feedback").value
+    })
+  });
+  document.getElementById("feedback").value = "";
+  loadProject();
+}
+async function stopProject() {
+  await fetch("/api/stop", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ dir: currentDir })
+  });
+  loadProject();
+}
+function openDeleteModal() {
+  document.getElementById("deleteFilesChk").checked = true;
+  document.getElementById("deleteBox").style.display = "block";
+}
+function closeDeleteModal() { document.getElementById("deleteBox").style.display = "none"; }
+async function confirmDelete() {
+  await fetch("/api/delete", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ dir: currentDir, delete_files: document.getElementById("deleteFilesChk").checked })
+  });
+  closeDeleteModal();
+  currentDir = null;
+  if (pollTimer) clearInterval(pollTimer);
+  document.getElementById("detail").style.display = "none";
+  document.getElementById("empty").style.display = "block";
+  sigProjects = "";
+  refreshProjects();
+}
+loadInit();
+</script>
+</body>
+</html>

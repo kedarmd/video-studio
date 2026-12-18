@@ -1,0 +1,18 @@
+{
+  "template": "tech-explainer-pip",
+  "description": "Animated EffectCraft/Cairo concept & architecture diagrams + code/terminal + rounded PiP talking head in the corner.",
+  "stages": ["intake", "storyboard", "capture", "graphics", "audio", "assemble"],
+  "capture_mode": "hybrid",
+  "tracks": {
+    "V1": ["ec_intro", "diagrams_and_screen", "ec_outro"],
+    "V2": ["callout_overlays"],
+    "V3": ["talking_head_pip"],
+    "A1": ["soundcraft_master"]
+  },
+  "audio": {
+    "vocal_chain": ["eq_7band", "compressor", "de_esser"],
+    "ambient_bed": true,
+    "duck_bed_db": -14,
+    "sync_sfx_from_manifest": true
+  }
+}

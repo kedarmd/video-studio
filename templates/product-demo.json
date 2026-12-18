@@ -1,0 +1,17 @@
+{
+  "template": "product-demo",
+  "description": "Verified per-scene OBS 60fps capture with zooms, privacy blur, EffectCraft intro/outro, callouts, and frame-synced SoundCraft SFX.",
+  "stages": ["intake", "storyboard", "capture", "graphics", "audio", "assemble"],
+  "capture_mode": "obs_per_scene",
+  "verify_every_scene": true,
+  "tracks": {
+    "V1": ["ec_intro", "obs_scenes_preprocessed", "ec_outro"],
+    "V2": ["callout_overlays", "diagrams"],
+    "A1": ["soundcraft_master"]
+  },
+  "audio": {
+    "ambient_bed": true,
+    "sync_sfx_from_manifest": true,
+    "transition_whooshes": true
+  }
+}

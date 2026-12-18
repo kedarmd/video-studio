@@ -1,0 +1,16 @@
+{
+  "template": "talking-head",
+  "description": "Camera/talking-head clip with EffectCraft intro/outro, lower-thirds, and SoundCraft vocal polish.",
+  "stages": ["intake", "storyboard", "graphics", "audio", "assemble"],
+  "capture_mode": "external_file",
+  "tracks": {
+    "V1": ["ec_intro", "camera_clips", "ec_outro"],
+    "V2": ["lower_thirds", "b_roll"],
+    "A1": ["soundcraft_master"]
+  },
+  "audio": {
+    "vocal_chain": ["eq_7band", "compressor", "de_esser"],
+    "ambient_bed": true,
+    "duck_bed_db": -12
+  }
+}

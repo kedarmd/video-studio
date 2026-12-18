@@ -1,0 +1,31 @@
+{
+  "brand_file": "templates/brand.json",
+  "output": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "sample_rate": 48000,
+    "format": "h264"
+  },
+  "obs": {
+    "host": "127.0.0.1",
+    "port": 4455,
+    "password_env": "OBS_WS_PASSWORD"
+  },
+  "tools": {
+    "effectcraft": "~/.local/bin/effectcraft-cli",
+    "soundcraft": "~/.local/bin/soundcraft-cli",
+    "filmcraft": "~/.local/bin/filmcraft-cli",
+    "photocraft": "~/.local/bin/photocraft-cli"
+  },
+  "review": {
+    "mode": "custom",
+    "checkpoints": {
+      "storyboard": true,
+      "capture": true,
+      "graphics": true,
+      "audio": false,
+      "pre_export": true
+    }
+  }
+}

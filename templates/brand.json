@@ -1,0 +1,31 @@
+{
+  "name": "Default Dark Studio",
+  "colors": {
+    "bg": "#0B0D11",
+    "panel": "#11141B",
+    "border": "#2F364A",
+    "text_primary": "#EDF0F7",
+    "text_secondary": "#98A2B8",
+    "text_muted": "#656F85",
+    "accent": "#7C8AFF",
+    "positive": "#22C58B",
+    "negative": "#EF5350",
+    "warning": "#F59E0B"
+  },
+  "fonts": {
+    "ui": "Roboto",
+    "mono": "JetBrains Mono"
+  },
+  "pip": {
+    "corner": "bottom-right",
+    "width": 384,
+    "height": 216,
+    "margin": 32,
+    "radius": 16
+  },
+  "defaults": {
+    "intro_seconds": 6.5,
+    "outro_seconds": 6.0,
+    "transition_frames": 18
+  }
+}

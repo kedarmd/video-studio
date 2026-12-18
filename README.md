@@ -61,6 +61,10 @@ Open `http://127.0.0.1:8765` in your browser to create projects, pick an agent (
 |---|---|
 | ![Web UI Media & Outputs](docs/ui-media.png) | ![Web UI Agent Log](docs/ui-agent-log.png) |
 
+| New Video Project Modal | |
+|---|---|
+| ![Web UI New Video Project](docs/ui-new-project.png) | |
+
 ### Option 2: Agent or CLI Pipeline
 
 All projects are strictly isolated under `~/Videos/studio-projects/<slug>/` (`scenes/`, `graphics/`, `audio/`, `verify/`, `export/`):

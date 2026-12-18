@@ -53,6 +53,12 @@ Open `http://127.0.0.1:8765` in your browser to create projects, pick an agent (
 
 ### Web UI Screenshots
 
+**1. Create & Launch a Project**
+
+![Web UI New Video Project](docs/ui-new-project.png)
+
+**2. Project Workspace Tabs**
+
 | Overview & Review | Storyboard |
 |---|---|
 | ![Web UI Overview & Review](docs/ui-overview.png) | ![Web UI Storyboard](docs/ui-storyboard.png) |
@@ -60,10 +66,6 @@ Open `http://127.0.0.1:8765` in your browser to create projects, pick an agent (
 | Media & Outputs | Agent Log |
 |---|---|
 | ![Web UI Media & Outputs](docs/ui-media.png) | ![Web UI Agent Log](docs/ui-agent-log.png) |
-
-| New Video Project Modal | |
-|---|---|
-| ![Web UI New Video Project](docs/ui-new-project.png) | |
 
 ### Option 2: Agent or CLI Pipeline
 

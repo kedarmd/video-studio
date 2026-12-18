@@ -18,7 +18,7 @@ Agent-agnostic video production toolkit and local Web UI powered by **OBS**, **E
 
 1. **Clone this repository**:
    ```bash
-   git clone <your-video-studio-repo-url> ~/dev/video-studio
+   git clone https://github.com/kedarmd/video-studio.git ~/dev/video-studio
    cd ~/dev/video-studio
    ```
 
